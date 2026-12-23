@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Admin login{% endblock %}
+{% block content %}
+<h1>Admin login</h1>
+<form method="post" class="card narrow">{{ csrf() }}
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button>Sign in</button>
+</form>
+{% endblock %}

@@ -5,19 +5,31 @@ from pathlib import Path
 DATABASE_PATH = Path(__file__).parent / "pharmaconnect.db"
 
 
-def get_connection():
-    connection = sqlite3.connect(DATABASE_PATH)
+def get_connection(path):
+    connection = sqlite3.connect(path)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection
 
 
-def initialize_database():
-    connection = get_connection()
+def initialize_database(path):
+    connection = get_connection(path)
+    try:
+        with connection:
+            migrate(connection)
+    finally:
+        connection.close()
+
+
+def migrate(connection):
     cursor = connection.cursor()
 
-    cursor.executescript(
-        """
+    cursor.execute("BEGIN IMMEDIATE")
+    existing = cursor.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='members'"
+    ).fetchone()
+    # Execute DDL individually so executescript cannot implicitly commit the lock.
+    schema = """
         CREATE TABLE IF NOT EXISTS members (
             member_id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
@@ -57,18 +69,21 @@ def initialize_database():
                 REFERENCES members(member_id)
                 ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS admin_sessions (
+            fingerprint TEXT PRIMARY KEY,
+            expires REAL NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY);
+        CREATE INDEX IF NOT EXISTS medication_member ON medications(member_id);
+        CREATE INDEX IF NOT EXISTS claim_member ON claims(member_id);
+        CREATE INDEX IF NOT EXISTS authorization_member ON prior_authorizations(member_id);
         """
-    )
-
-    member_count = cursor.execute(
-        "SELECT COUNT(*) FROM members"
-    ).fetchone()[0]
-
-    if member_count == 0:
+    for statement in schema.split(";"):
+        if statement.strip():
+            cursor.execute(statement)
+    first_run = cursor.execute("INSERT OR IGNORE INTO migrations VALUES (1)").rowcount
+    if first_run and not existing:
         seed_database(cursor)
-
-    connection.commit()
-    connection.close()
 
 
 def seed_database(cursor):
@@ -268,135 +283,3 @@ def build_member(connection, member_row):
             for row in authorization_rows
         ]
     }
-
-
-def get_all_members():
-    connection = get_connection()
-
-    member_rows = connection.execute(
-        """
-        SELECT member_id, name, plan, date_of_birth
-        FROM members
-        ORDER BY member_id
-        """
-    ).fetchall()
-
-    members = [
-        build_member(connection, row)
-        for row in member_rows
-    ]
-
-    connection.close()
-    return members
-
-
-def get_member_by_id(member_id):
-    connection = get_connection()
-
-    member_row = connection.execute(
-        """
-        SELECT member_id, name, plan, date_of_birth
-        FROM members
-        WHERE member_id = ?
-        """,
-        (member_id,)
-    ).fetchone()
-
-    if member_row is None:
-        connection.close()
-        return None
-
-    member = build_member(connection, member_row)
-
-    connection.close()
-    return member
-
-
-def create_member(
-    member_id,
-    name,
-    plan,
-    date_of_birth
-):
-    connection = get_connection()
-
-    try:
-        connection.execute(
-            """
-            INSERT INTO members (
-                member_id,
-                name,
-                plan,
-                date_of_birth
-            )
-            VALUES (?, ?, ?, ?)
-            """,
-            (
-                member_id,
-                name,
-                plan,
-                date_of_birth
-            )
-        )
-
-        connection.commit()
-        return True
-
-    except sqlite3.IntegrityError:
-        return False
-
-    finally:
-        connection.close()
-
-
-def update_member(
-    current_member_id,
-    new_member_id,
-    name,
-    plan,
-    date_of_birth
-):
-    connection = get_connection()
-
-    try:
-        cursor = connection.execute(
-            """
-            UPDATE members
-            SET member_id = ?,
-                name = ?,
-                plan = ?,
-                date_of_birth = ?
-            WHERE member_id = ?
-            """,
-            (
-                new_member_id,
-                name,
-                plan,
-                date_of_birth,
-                current_member_id
-            )
-        )
-
-        connection.commit()
-        return cursor.rowcount == 1
-
-    except sqlite3.IntegrityError:
-        return False
-
-    finally:
-        connection.close()
-
-
-def delete_member(member_id):
-    connection = get_connection()
-
-    try:
-        cursor = connection.execute(
-            "DELETE FROM members WHERE member_id = ?",
-            (member_id,)
-        )
-        connection.commit()
-        return cursor.rowcount == 1
-
-    finally:
-        connection.close()

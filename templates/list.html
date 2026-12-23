@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}{{ table|replace('_',' ')|title }}{% endblock %}
+{% block content %}
+<div class="line"><h1>{{ label(table) }}</h1>
+{% if writable %}<a class="button" href="/{{ table }}/add">+ Add record</a>{% endif %}</div>
+<section class="card">
+<form class="filters">
+  <input name="q" aria-label="Search" placeholder="Search {{ table|replace('_',' ') }}" value="{{ q }}" maxlength="100">
+  <select name="{{ facet }}" aria-label="{{ facet }}">
+    <option value="">All {{ 'plans' if facet=='plan' else 'statuses' }}</option>
+    {% for value in choices[table] %}<option {% if selected==value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+  </select>
+  <button>Search</button><a href="/{{ table }}">Clear</a>
+</form>
+{{ grid(table, rows) }}
+<div class="line pager">
+<span>{{ total }} records · Page {{ page }}</span>
+{% for target, text in [(page-1,'Previous'),(page+1,'Next')] %}
+{% if target>0 and (target<page or page*size<total) %}
+<a href="{{ url_for('browse', table=table, q=q, page=target, per_page=size, **{facet:selected}) }}">{{ text }}</a>
+{% endif %}
+{% endfor %}
+</div>
+</section>
+{% endblock %}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · PharmaConnect</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% macro csrf() %}<input type="hidden" name="_csrf" value="{{ session.csrf }}">{% endmacro %}
+{% macro label(key) %}{{ {'id':'ID','pa_id':'PA ID','claim_id':'Claim ID','member_id':'Member ID'}.get(key, key|replace('_',' ')|title) }}{% endmacro %}
+{% macro icon(key) %}
+<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+  <path d="{{ {
+  'home':'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+  'members':'M2 20v-2q0-5 7-5t7 5v2 M9 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8 M16 4q6 3 0 6 M18 14q4 1 4 6',
+  'medications':'M4 12L12 4A5.66 5.66 0 0 1 20 12L12 20A5.66 5.66 0 0 1 4 12Z M8 8l8 8',
+  'claims':'M5 2h14v20l-4-2-3 2-3-2-4 2z M9 7h6 M9 11h6 M9 15h3',
+  'prior_authorizations':'M12 2L3 6v5q0 7 9 11 9-4 9-11V6z M8 12l3 3 5-6'
+  }[key] }}"/>
+</svg>
+{% endmacro %}
+{% macro grid(kind, records, compact=false) %}
+<div class="scroll" tabindex="0" role="region" aria-label="{{ label(kind) }} records">
+<table>
+  <thead><tr>{% for f in fields[kind] if not (compact and f=='member_id') %}<th scope="col">{{ label(f) }}</th>{% endfor %}
+  {% if writable and not compact %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for row in records %}
+    <tr>
+    {% for f in fields[kind] if not (compact and f=='member_id') %}
+      <td>
+      {% if f=='member_id' or (kind=='members' and f=='name') %}<a href="{{ url_for('member_details', key=row.member_id) }}">{{ row[f] }}</a>
+      {% elif f=='status' %}<span class="badge {{ row.status|lower }}">{{ row.status }}</span>
+      {% elif f=='copay' %}${{ '%.2f'|format(row[f]) }}
+      {% else %}{{ row[f] }}{% endif %}
+      </td>
+    {% endfor %}
+    {% if writable and not compact %}<td><a href="{{ url_for('form', table=kind, key=row[fields[kind][0]]) }}">Edit</a></td>{% endif %}
+    </tr>
+  {% else %}<tr><td colspan="8">No matching records.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+<aside>
+  <a class="brand" href="/"><b>✚</b> PharmaConnect</a>
+  <nav aria-label="Main">
+    <a href="/" {% if request.endpoint=='home' %}aria-current="page"{% endif %}>{{ icon('home') }} Dashboard</a>
+    {% for t in fields %}
+    <a href="/{{ t }}" {% if table==t %}aria-current="page"{% endif %}>{{ icon(t) }} {{ label(t) }}</a>
+    {% endfor %}
+  </nav>
+  <footer>Pharmacy benefits portal</footer>
+</aside>
+<main>
+  <header>
+    <span class="badge">{{ 'Private sandbox' if session.sandbox else 'Administrator' if writable else 'Read-only demo' }}</span>
+    {% if writable %}
+    <form method="post" action="/logout">{{ csrf() }}<button>{{ 'Discard sandbox' if session.sandbox else 'Sign out' }}</button></form>
+    {% else %}
+    {% if config.ADMIN_HASH %}<a href="/login">Admin login</a>{% endif %}
+    <form method="post" action="/sandbox">{{ csrf() }}<button>Try sandbox</button></form>
+    {% endif %}
+  </header>
+  <p class="notice">All records are fictional. <strong>Never enter real patient information.</strong></p>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

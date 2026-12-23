@@ -6,3 +6,20 @@ __pycache__/
 *.db
 .env
 .vscode/
+
+instance/
+*.db-*
+.env.*
+*.sqlite
+*.sqlite3
+*.sqlite*-*
+*.db.bak
+*.pem
+*.key
+*.tmp
+*.log
+*.bak
+*.swp
+# Local-only browser experiments
+/checks/layout.py
+/checks/pc-browser.js
