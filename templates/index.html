@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PharmaConnect | Member Dashboard</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}"
+    >
+</head>
+
+<body>
+    <header class="site-header">
+        <div class="header-content">
+            <div>
+                <h1>PharmaConnect</h1>
+                <p>Pharmacy Benefits Member Portal</p>
+            </div>
+
+            <div class="system-status">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="page-heading">
+            <p class="eyebrow">MEMBER MANAGEMENT</p>
+            <h2>Member Dashboard</h2>
+
+            <p>
+                Search pharmacy plans, medications, claims and prior
+                authorizations.
+            </p>
+            <a class="add-member-button" href="{{ url_for('add_member') }}">
+                + Add New Member
+            </a>
+        </section>
+
+        <section class="dashboard-summary">
+            <div class="summary-card">
+                <p>Total Members</p>
+                <h3>{{ members | length }}</h3>
+            </div>
+
+            <div class="summary-card">
+                <p>Portal Status</p>
+                <h3 class="active-text">Active</h3>
+            </div>
+
+            <div class="summary-card">
+                <p>Data Source</p>
+                <h3>Flask API</h3>
+            </div>
+        </section>
+
+        <!-- Search and filter controls -->
+        <section class="search-panel">
+            <div class="search-heading">
+                <div>
+                    <h2>Find a Member</h2>
+                    <p>Search by member name or member ID.</p>
+                </div>
+
+                <button id="clearButton" class="clear-button" type="button">
+                    Clear Search
+                </button>
+            </div>
+
+            <div class="search-controls">
+                <div class="form-group">
+                    <label for="memberSearch">Member search</label>
+
+                    <input
+                        id="memberSearch"
+                        type="search"
+                        placeholder="Example: Jordan Lee or M1002"
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="form-group">
+                    <label for="planFilter">Pharmacy plan</label>
+
+                    <select id="planFilter">
+                        <option value="all">All plans</option>
+                        <option value="Standard Pharmacy Plan">
+                            Standard Pharmacy Plan
+                        </option>
+                        <option value="Premium Pharmacy Plan">
+                            Premium Pharmacy Plan
+                        </option>
+                        <option value="Basic Pharmacy Plan">
+                            Basic Pharmacy Plan
+                        </option>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <section class="members-section">
+            <div class="section-title">
+                <h2>Members</h2>
+
+                <span id="recordCount">
+                    {{ members | length }}
+                    record{% if members | length != 1 %}s{% endif %}
+                </span>
+            </div>
+
+            <div id="memberGrid" class="member-grid">
+                {% for member in members %}
+                    <article
+                        class="member-card"
+                        data-name="{{ member.name | lower }}"
+                        data-member-id="{{ member.member_id | lower }}"
+                        data-plan="{{ member.plan }}"
+                    >
+                        <div class="member-card-top">
+                            <div class="member-avatar">
+                                {{ member.name[0] }}
+                            </div>
+
+                            <div>
+                                <p class="member-id">
+                                    {{ member.member_id }}
+                                </p>
+
+                                <h3>{{ member.name }}</h3>
+                            </div>
+                        </div>
+
+                        <p class="member-plan">
+                            {{ member.plan }}
+                        </p>
+
+                        <a
+                            class="view-member-button"
+                            href="{{ url_for(
+                                'member_details',
+                                member_id=member.member_id
+                            ) }}"
+                        >
+                            View Member
+                        </a>
+                    </article>
+                {% endfor %}
+            </div>
+
+            <div id="emptySearchState" class="empty-search-state" hidden>
+                <h3>No matching members found</h3>
+                <p>Try another name, member ID or pharmacy plan.</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const searchInput = document.getElementById("memberSearch");
+        const planFilter = document.getElementById("planFilter");
+        const clearButton = document.getElementById("clearButton");
+        const memberCards = document.querySelectorAll(".member-card");
+        const recordCount = document.getElementById("recordCount");
+        const emptySearchState =
+            document.getElementById("emptySearchState");
+
+        function updateMemberResults() {
+            const searchValue =
+                searchInput.value.trim().toLowerCase();
+
+            const selectedPlan = planFilter.value;
+            let visibleMembers = 0;
+
+            memberCards.forEach((card) => {
+                const memberName = card.dataset.name;
+                const memberId = card.dataset.memberId;
+                const memberPlan = card.dataset.plan;
+
+                const matchesSearch =
+                    memberName.includes(searchValue) ||
+                    memberId.includes(searchValue);
+
+                const matchesPlan =
+                    selectedPlan === "all" ||
+                    memberPlan === selectedPlan;
+
+                const shouldShow =
+                    matchesSearch && matchesPlan;
+
+                card.hidden = !shouldShow;
+
+                if (shouldShow) {
+                    visibleMembers += 1;
+                }
+            });
+
+            const recordWord =
+                visibleMembers === 1 ? "record" : "records";
+
+            recordCount.textContent =
+                `${visibleMembers} ${recordWord}`;
+
+            emptySearchState.hidden =
+                visibleMembers !== 0;
+        }
+
+        function clearSearch() {
+            searchInput.value = "";
+            planFilter.value = "all";
+            updateMemberResults();
+            searchInput.focus();
+        }
+
+        searchInput.addEventListener(
+            "input",
+            updateMemberResults
+        );
+
+        planFilter.addEventListener(
+            "change",
+            updateMemberResults
+        );
+
+        clearButton.addEventListener(
+            "click",
+            clearSearch
+        );
+    </script>
+</body>
+</html>
